@@ -2,49 +2,41 @@
 
 ## Current State
 
-The invoice workflow system has:
-- User authentication with role-based access (Invoicer, Invoice Maker, Owner)
-- Invoice creation, editing, and deletion
-- Status management with 8 workflow states
-- File upload system for invoice details (multiple formats) and invoice PDFs
-- Thread PDF upload feature allowing all users to share PDFs in invoice threads
-- Comments system for team collaboration
-- Activity logging for audit trail
-- Currency display in INR (₹)
+The invoice workflow system has a thread PDF upload feature that allows users to upload PDF files to invoice threads. When a PDF is uploaded, it's stored using the blob storage system and a `fileId` is saved to the database.
 
-Thread PDFs are currently displayed in the ThreadPdfUpload component showing uploader name, timestamp, and file ID, but there is no download functionality.
+Currently, the download functionality is broken:
+- The backend's `getFileDownloadUrl` function returns only the `fileId` instead of a complete download URL
+- The frontend tries to use this `fileId` as a URL and open it in a new tab, which fails
+- Users see a "Failed to download PDF" error when clicking the download button
 
 ## Requested Changes (Diff)
 
 ### Add
-- Download button for each thread PDF in the list
-- Download functionality using the `getFileDownloadUrl` backend method
-- Visual indication (download icon) to make download action clear
+- N/A
 
 ### Modify
-- ThreadPdfUpload component to include download buttons for each PDF entry
-- Update the PDF list item UI to show a download action button
+- Update `ThreadPdfUpload.tsx` to construct proper blob storage URLs from the `fileId` using the ExternalBlob system
+- Change download method to use `ExternalBlob.fromURL()` to get the proper HTTP URL
+- Replace `window.open()` with proper file download that saves the file to the user's device with a descriptive filename
 
 ### Remove
-- N/A
+- Remove the call to `actor.getFileDownloadUrl()` since it's not providing the proper URL
 
 ## Implementation Plan
 
-1. **Update ThreadPdfUpload Component**:
-   - Add a download button to each thread PDF entry in the list
-   - Implement download handler that calls `getFileDownloadUrl(fileId)` from backend
-   - Use the returned URL to trigger browser download
-   - Add loading/error states for download action
-   - Use Download icon from lucide-react for visual clarity
+1. Update `ThreadPdfUpload.tsx`:
+   - Remove the `actor.getFileDownloadUrl()` call
+   - Use the blob storage URL pattern directly from the `fileId`
+   - Construct the proper download URL using `ExternalBlob.fromURL()`
+   - Create a proper download flow that triggers a file download instead of opening in new tab
+   - Generate a descriptive filename including uploader name and timestamp
 
-2. **Backend Integration**:
-   - Use existing `getFileDownloadUrl(fileId: string): Promise<string>` method
-   - Handle download URL retrieval and browser navigation
+2. Ensure proper error handling for download failures
 
 ## UX Notes
 
-- Each thread PDF in the list should have a download icon/button
-- Download should work seamlessly by opening the file in a new tab or triggering direct download
-- Show loading state while fetching download URL
-- Show error toast if download fails
-- Make it clear which PDF is being downloaded
+- Users will be able to click the download button on any thread PDF
+- The file will be downloaded to their device with a descriptive filename like "invoice-pdf-[uploadername]-[timestamp].pdf"
+- A loading spinner will show while the download is being prepared
+- Success toast will show when download starts
+- Error toast will show if download fails

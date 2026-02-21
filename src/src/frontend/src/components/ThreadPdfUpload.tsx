@@ -88,18 +88,40 @@ export function ThreadPdfUpload({ invoiceId }: ThreadPdfUploadProps) {
     }
   };
 
-  const handleDownload = async (fileId: string) => {
-    if (!actor) {
-      toast.error("Backend not available");
-      return;
-    }
-
+  const handleDownload = async (fileId: string, uploaderName: string, uploadedAt: bigint) => {
     setDownloadingFileId(fileId);
     
     try {
-      const downloadUrl = await actor.getFileDownloadUrl(fileId);
-      window.open(downloadUrl, "_blank");
-      toast.success("Opening PDF in new tab");
+      // Construct the blob storage URL from fileId
+      const blobUrl = `${window.location.origin}/blob/${fileId}`;
+      
+      // Fetch the file data using ExternalBlob
+      const blob = ExternalBlob.fromURL(blobUrl);
+      const bytes = await blob.getBytes();
+      
+      // Create a Blob from the bytes
+      const fileBlob = new Blob([bytes], { type: "application/pdf" });
+      
+      // Create a download URL
+      const downloadUrl = URL.createObjectURL(fileBlob);
+      
+      // Create a temporary anchor element to trigger download
+      const link = document.createElement("a");
+      link.href = downloadUrl;
+      
+      // Create a descriptive filename
+      const timestamp = new Date(Number(uploadedAt) / 1000000).toISOString().slice(0, 10);
+      link.download = `invoice-pdf-${uploaderName}-${timestamp}.pdf`;
+      
+      // Trigger the download
+      document.body.appendChild(link);
+      link.click();
+      
+      // Cleanup
+      document.body.removeChild(link);
+      URL.revokeObjectURL(downloadUrl);
+      
+      toast.success("PDF downloaded successfully");
     } catch (error) {
       console.error("Download error:", error);
       toast.error("Failed to download PDF");
@@ -194,7 +216,7 @@ export function ThreadPdfUpload({ invoiceId }: ThreadPdfUploadProps) {
                       <Button
                         variant="ghost"
                         size="icon"
-                        onClick={() => handleDownload(pdf.fileId)}
+                        onClick={() => handleDownload(pdf.fileId, pdf.uploaderName, pdf.uploadedAt)}
                         disabled={downloadingFileId === pdf.fileId}
                         className="h-8 w-8 shrink-0"
                         title="Download PDF"
